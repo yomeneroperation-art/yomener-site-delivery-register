@@ -736,6 +736,43 @@ try{
  notes.forEach((t,i)=>{const rr=distRow+1+i;chartWs.mergeCells(rr,9,rr,16);const c=chartWs.getCell(rr,9);c.value='•  '+t;c.font={size:9,color:{argb:C.ink}};fill(c,i%2?C.white:C.ice);c.alignment={wrapText:true,vertical:'middle',indent:1};chartWs.getRow(rr).height=31;});
  chartWs.mergeCells(Math.max(itemEnd,distRow+5)+1,1,Math.max(itemEnd,distRow+5)+1,16);ch=chartWs.getCell(Math.max(itemEnd,distRow+5)+1,1);ch.value='YOMENER ENERGY AUDIT & ENGINEERING   |   OPERATIONS INTELLIGENCE';ch.font={bold:true,size:9,color:{argb:C.blue}};ch.alignment={horizontal:'center',vertical:'middle'};chartWs.getRow(Math.max(itemEnd,distRow+5)+1).height=24;
  chartWs.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9,margins:{left:.25,right:.25,top:.4,bottom:.4,header:.15,footer:.15}};
+ // Dedicated graphical presentation sheet: rendered charts supplement the
+ // cell-native Management Charts sheet for reliable iPhone spreadsheet previews.
+ const graphWs=wb.addWorksheet('Graphs & Pie Charts');
+ graphWs.properties.tabColor=C.teal;
+ graphWs.views=[{state:'normal',showGridLines:false}];
+ graphWs.columns=Array.from({length:14},()=>({width:12}));
+ graphWs.mergeCells(1,1,1,14);let gh=graphWs.getCell(1,1);
+ gh.value='YOMENER  /  VISUAL MANAGEMENT REPORT';
+ gh.font={name:'Aptos Display',size:20,bold:true,color:{argb:C.white}};fill(gh,C.navy);gh.alignment={vertical:'middle',indent:1};graphWs.getRow(1).height=40;
+ graphWs.mergeCells(2,1,2,14);gh=graphWs.getCell(2,1);
+ gh.value=periodLabel+'  |  '+periodText+'  |  '+siteLabel+'  |  '+(report.deliveries||[]).length+' validated delivery entries';
+ gh.font={size:10,bold:true,color:{argb:C.blue}};fill(gh,C.pale);gh.alignment={vertical:'middle',indent:1,wrapText:true};graphWs.getRow(2).height=25;
+ function addVisual(row,title,subtitle,imageData){
+  graphWs.mergeCells(row,1,row,14);let c=graphWs.getCell(row,1);c.value=title.toUpperCase();c.font={bold:true,size:11,color:{argb:C.white}};fill(c,C.blue);c.alignment={vertical:'middle',indent:1};graphWs.getRow(row).height=24;
+  graphWs.mergeCells(row+1,1,row+1,14);c=graphWs.getCell(row+1,1);c.value=subtitle;c.font={size:9,italic:true,color:{argb:C.muted}};c.alignment={vertical:'middle',indent:1};graphWs.getRow(row+1).height=20;
+  if(imageData){const id=wb.addImage({base64:imageData,extension:'png'});graphWs.addImage(id,{tl:{col:0,row:row+1},br:{col:14,row:row+16},editAs:'oneCell'});}
+ }
+ const visualTrend=(report.trend||[]);
+ const visualSites=(report.siteRows||[]).filter(x=>Number(x.entries)>0).slice(0,10);
+ const visualItems=(report.itemRows||[]).filter(x=>Number(x.entries)>0).slice(0,12);
+ let graphRowCursor=3;
+ addVisual(graphRowCursor,'Delivery value trend','Recorded ETB value across the selected daily, weekly, monthly or quarterly reporting buckets',drawBars('DELIVERY VALUE TREND · ETB',visualTrend.map(x=>x.label),visualTrend.map(x=>Number(x.value)||0),'#176B87'));
+ graphRowCursor+=18;
+ addVisual(graphRowCursor,'Site performance','Top active project sites ranked by recorded delivery value · exact ETB values shown in the graph',drawBars('SITE PERFORMANCE · RECORDED VALUE ETB',visualSites.map(x=>x.name),visualSites.map(x=>Number(x.value)||0),'#66558C'));
+ graphRowCursor+=18;
+ addVisual(graphRowCursor,'Item performance','Top delivered item groups ranked by recorded delivery value · compare like-for-like items',drawBars('ITEM PERFORMANCE · RECORDED VALUE ETB',visualItems.map(x=>x.name),visualItems.map(x=>Number(x.value)||0),'#D18A24'));
+ graphRowCursor+=18;
+ addVisual(graphRowCursor,'Item mix · pie chart','Share of delivery entries by item group · percentages and names are displayed in the legend',drawPie('ITEM MIX · SHARE OF DELIVERY ENTRIES',distribution));
+ graphRowCursor+=18;
+ const classRows=(report.categories||[]).map(x=>({name:x.key==='consumable'?'Consumables':x.key==='reusable_tool'?'Reusable tools':'Unclassified',entries:Number(x.entries)||0})).filter(x=>x.entries>0);
+ const classTotal=classRows.reduce((n,x)=>n+x.entries,0);
+ const classDistribution={total:classTotal,rows:classRows.map(x=>({name:x.name,entries:x.entries,share:classTotal?x.entries/classTotal:0}))};
+ addVisual(graphRowCursor,'Delivery classification · pie chart','Share of delivery entries classified as consumables, reusable tools or unclassified historical records',drawPie('DELIVERY CLASSIFICATION · SHARE OF ENTRIES',classDistribution));
+ graphWs.mergeCells(graphRowCursor+17,1,graphRowCursor+17,14);gh=graphWs.getCell(graphRowCursor+17,1);
+ gh.value='DATA NOTE  •  Quantities can use different measurement units. Value charts use recorded quantity × recorded unit price. Financial data follows the same access restrictions as the dashboard.';
+ gh.font={size:9,italic:true,color:{argb:C.muted}};gh.alignment={wrapText:true,vertical:'middle'};graphWs.getRow(graphRowCursor+17).height=34;
+ graphWs.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9,margins:{left:.25,right:.25,top:.4,bottom:.4,header:.15,footer:.15}};
  const raw=await wb.xlsx.writeBuffer();
  const blob=new Blob([raw],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
  if(window.ymReportUrl)URL.revokeObjectURL(window.ymReportUrl);
