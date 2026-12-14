@@ -501,6 +501,7 @@ try{
   rows.forEach((x,i)=>{const col=i<7?0:1,row=i%7,x0=405+col*265,y0=78+row*34;ctx.fillStyle=colors[i%colors.length];ctx.fillRect(x0,y0,13,13);ctx.fillStyle='#243447';ctx.font='12px Arial';ctx.textAlign='left';const name=String(x.name||'');ctx.fillText(name.length>26?name.slice(0,25)+'…':name,x0+21,y0+11);ctx.fillStyle='#68788A';ctx.textAlign='right';ctx.fillText((Number(x.share)*100).toFixed(1)+'%',x0+245,y0+11);});
   ctx.textAlign='left';return canvas.toDataURL('image/png').split(',')[1];
  }
+ const det=wb.addWorksheet('Detailed Delivery Register');
  const dash=wb.addWorksheet('Executive Dashboard');
  for(let i=1;i<=14;i++)dash.getColumn(i).width=13;
  titleBlock(dash,'YOMENER | OPERATIONS INTELLIGENCE',periodLabel.toUpperCase()+' SUMMARY · '+periodText+' · '+siteLabel,14);
@@ -528,8 +529,14 @@ try{
  dash.getCell(18,2).numFmt=moneyFmt;dash.getCell(18,3).numFmt=moneyFmt;dash.getCell(18,4).numFmt='0.0%;[Red](0.0%);-';
  dash.mergeCells(20,1,20,14);dash.getCell(20,1).value='Previous period: '+(cmp.start||'Not available')+(cmp.end&&cmp.end!==cmp.start?' to '+cmp.end:'')+(cmp.hasPriorRecords===false?' · No delivery records exist in the available data for this comparison window; change percentages are not calculated.':'')+' · Financial values represent recorded quantities × recorded unit prices, not total project expenditure.';dash.getCell(20,1).font={italic:true,size:9,color:{argb:C.muted}};dash.getCell(20,1).alignment={wrapText:true};
  section(dash,22,'Executive analytics · charts with visible worksheet data',14,C.navy);
- const trend=report.trend||[],siteRows=report.siteRows||[],itemRows=report.itemRows||[],distribution=report.itemDistribution||{rows:[]};
- const activeSites=siteRows.filter(x=>Number(x.entries)>0).slice(0,10);
+ const trend=report.trend||[],siteRows=report.siteRows||[],itemRows=report.itemRows||[],rawDistribution=report.itemDistribution||{rows:[]};
+ // Excel-only presentation aggregation: Top 5 item groups plus one Other category.
+ const sortedDistribution=(rawDistribution.rows||[]).filter(x=>Number(x.entries)>0).sort((a,b)=>(Number(b.entries)||0)-(Number(a.entries)||0));
+ const distributionTotal=Number(rawDistribution.total)||sortedDistribution.reduce((n,x)=>n+(Number(x.entries)||0),0);
+ const topFive=sortedDistribution.slice(0,5),otherEntries=sortedDistribution.slice(5).reduce((n,x)=>n+(Number(x.entries)||0),0);
+ const distribution={...rawDistribution,rows:[...topFive.map(x=>({...x,share:distributionTotal?(Number(x.entries)||0)/distributionTotal:0})),...(otherEntries>0?[{name:'Other',entries:otherEntries,share:distributionTotal?otherEntries/distributionTotal:0}]:[])]};
+ // Include every configured site row, including sites with zero entries/value.
+ const activeSites=siteRows;
  const activeItems=itemRows.filter(x=>Number(x.entries)>0).slice(0,12);
  // Cell-native charts are deliberately used as the primary presentation.
  // Several iOS spreadsheet previews omit floating PNG/drawing objects,
@@ -620,7 +627,7 @@ try{
  body(dash,row,selectedRecords,[null,null,null,null,null,numFmt,null]);row+=selectedRecords.length;
  finish(dash,Array(14).fill(13),4);
  dash.autoFilter={from:{row:59,column:1},to:{row:59+siteRows.length,column:5}};
- const det=wb.addWorksheet('Detailed Delivery Register');
+ // Detailed Delivery Register was created first so it opens before the analytics sheets.
  for(let i=1;i<=12;i++)det.getColumn(i).width=15;
  titleBlock(det,'YOMENER | DETAILED DELIVERY REGISTER','Complete transaction-level register · '+periodText+' · '+siteLabel,12);
  section(det,5,'Underlying delivery transactions · exact same filtered records as the dashboard',12,C.navy);
@@ -664,11 +671,11 @@ try{
  // Uses worksheet cells only (no floating drawings), so iOS/Excel preview retains it.
  const cd=wb.addWorksheet('Chart Data');cd.state='veryHidden';
  const pieRows=(distribution.rows||[]).map(x=>[String(x.name||''),Number(x.entries)||0]).filter(x=>x[1]>0);
- const pieTop=pieRows.slice(0,7),pieOther=pieRows.slice(7).reduce((n,x)=>n+x[1],0);
+ const pieTop=pieRows.slice(0,6),pieOther=pieRows.slice(6).reduce((n,x)=>n+x[1],0);
  const pieChartRows=pieOther>0?[...pieTop,['Other items',pieOther]]:pieTop;
  const sets=[
   {title:'Delivery value trend',subtitle:'Recorded value · ETB',rows:trend.map(x=>[String(x.label||''),Number(x.value)||0]),color:C.blue,money:true},
-  {title:'Site performance',subtitle:'Recorded value · ETB',rows:activeSites.slice(0,8).map(x=>[String(x.name||''),Number(x.value)||0]),color:C.purple,money:true},
+  {title:'Site performance',subtitle:'Recorded value · ETB',rows:activeSites.map(x=>[String(x.name||''),Number(x.value)||0]),color:C.purple,money:true},
   {title:'Item performance',subtitle:'Recorded value · ETB',rows:activeItems.slice(0,8).map(x=>[String(x.name||''),Number(x.value)||0]),color:C.gold,money:true}
  ];
  sets.forEach((q,i)=>{cd.getCell(1,i*2+1).value=q.title;cd.getCell(1,i*2+2).value=q.subtitle;q.rows.forEach((r,j)=>{cd.getCell(j+2,i*2+1).value=r[0];cd.getCell(j+2,i*2+2).value=r[1];});});
