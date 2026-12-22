@@ -16,7 +16,6 @@ import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
-import android.webkit.ServiceWorkerController;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -65,11 +64,6 @@ public class MainActivity extends Activity {
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(webView, true);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            ServiceWorkerController.getInstance().getServiceWorkerWebSettings()
-                    .setJavaScriptEnabled(true);
-        }
 
         webView.addJavascriptInterface(new YomenerDownloadBridge(), "YomenerAndroid");
         webView.setWebChromeClient(new WebChromeClient());
